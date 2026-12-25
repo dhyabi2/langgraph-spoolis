@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Any, NotRequired, TypedDict
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -175,7 +175,14 @@ def pay(amount: str, asset: str, config: RunnableConfig) -> str:
             or os.environ.get("NANO_ACCOUNT")
             or "nano_1placeholderaccount0000000000000000000000000000000000"
         )
-        amount_raw = int(Decimal(amount) * Decimal(10) ** 30)
+        # Raw amounts reach 39 digits: the default 28-digit Decimal context would
+        # round them, and int() would silently drop anything finer than 1 raw.
+        with localcontext() as ctx:
+            ctx.prec = 80
+            raw = Decimal(amount) * 10**30
+        if not raw.is_finite() or raw <= 0 or raw != raw.to_integral_value():
+            raise ValueError(f"XNO amount must be a positive multiple of 1 raw: {amount!r}")
+        amount_raw = int(raw)
         return f"nano:{account}?amount={amount_raw}"
 
     # This example never moves money. A real adapter needs its own authorization policy.

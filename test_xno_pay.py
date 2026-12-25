@@ -47,6 +47,26 @@ def test_xno_amount_is_integer_raw_units() -> None:
     assert amount == str(10**30), amount
 
 
+def test_xno_amount_keeps_all_raw_digits() -> None:
+    """A 31-digit raw amount (> 2**53) reaches the URI unrounded."""
+    message = pay.invoke(
+        {"amount": "1.234567890123456789012345678901", "asset": "XNO"},
+        config={"configurable": {"nano_account": XNO_ACCOUNT}},
+    )
+    assert message.split("amount=", 1)[1] == "1234567890123456789012345678901", message
+
+
+def test_xno_amount_finer_than_raw_is_refused() -> None:
+    """Sub-raw amounts are refused instead of being truncated."""
+    import pytest
+
+    with pytest.raises(ValueError):
+        pay.invoke(
+            {"amount": "0.0000000000000000000000000000001", "asset": "XNO"},
+            config={"configurable": {"nano_account": XNO_ACCOUNT}},
+        )
+
+
 def test_graph_executes_with_xno_asset_field() -> None:
     """GraphState accepts the XNO asset string and the graph wires it through."""
     state = GraphState(earned="8.00", asset="XNO")
